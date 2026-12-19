@@ -111,4 +111,4 @@ export async function askRagDictionary(rawQuestion, topK = 3) {
   );
 
   return { answer, sources: matches };
-}і
+}
