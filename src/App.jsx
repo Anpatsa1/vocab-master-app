@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./App.css";
 import {
   createWord,
   deleteWord,
@@ -6,6 +7,12 @@ import {
   updateWord,
 } from "./lib/localDb.js";
 import { generateWordCard } from "./services/aiClient.js";
+import {
+  askRagDictionary,
+  deleteWordIndex,
+  indexWord,
+  reindexAllWords,
+} from "./services/ragService.js";
 import "./App.css";
 
 const EMPTY_FORM = {
@@ -22,6 +29,12 @@ export default function App() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [loadingAi, setLoadingAi] = useState(false);
+
+  const [ragQuestion, setRagQuestion] = useState("");
+  const [ragLoading, setRagLoading] = useState(false);
+  const [ragResult, setRagResult] = useState(null);
+  const [reindexing, setReindexing] = useState(false);
+
   const [error, setError] = useState("");
   const [aiNotice, setAiNotice] = useState("");
 
@@ -62,14 +75,17 @@ export default function App() {
     try {
       setError("");
       setAiNotice("");
-      if (editingId) {
-        updateWord(editingId, form);
-      } else {
-        createWord(form);
-      }
+      const saved = editingId
+        ? updateWord(editingId, form)
+        : createWord(form);
+
       setForm(EMPTY_FORM);
       setEditingId(null);
       loadWords();
+
+      indexWord(saved).catch((idxErr) =>
+        console.warn("Не вдалося оновити векторний індекс:", idxErr.message)
+      );
     } catch (err) {
       setError(err.message);
     }
@@ -80,9 +96,37 @@ export default function App() {
     try {
       setError("");
       deleteWord(item.id);
+      deleteWordIndex(item.id);
       loadWords();
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function handleReindex() {
+    try {
+      setError("");
+      setAiNotice("");
+      setReindexing(true);
+      const count = await reindexAllWords();
+      setAiNotice(`Успішно проіндексовано слів: ${count}.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReindexing(false);
+    }
+  }
+
+  async function handleRagSearch() {
+    try {
+      setError("");
+      setRagLoading(true);
+      const res = await askRagDictionary(ragQuestion, 3);
+      setRagResult(res);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRagLoading(false);
     }
   }
 
@@ -92,16 +136,17 @@ export default function App() {
         <a className="brand" href="/">
           <span className="brand-mark">V</span>
           <span>VocabMaster</span>
-        </a><br>
-
-        </br>
-        <span> Словник англійської</span>
+        </a>
+        <span>Варіант 15 • Словник англійської</span>
       </header>
 
       <section className="welcome">
         <div>
           <h1>Ваш розумний словник англійської</h1>
-          <p>Введіть слово — AI запропонує переклад, частину мови та приклад.</p>
+          <p>
+            Додавайте слова, генеруйте картки через AI та шукайте за змістом
+            (RAG).
+          </p>
         </div>
         <div>
           <strong>{words.length}</strong> слів
@@ -205,7 +250,14 @@ export default function App() {
         <section className="panel">
           <div className="panel-heading">
             <h2>Мій словник</h2>
-            <span>{words.length}</span>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleReindex}
+              disabled={reindexing}
+            >
+              {reindexing ? "Індексую…" : "Переіндексувати словник"}
+            </button>
           </div>
           <ul className="word-list">
             {words.map((w) => (
@@ -252,6 +304,46 @@ export default function App() {
           </ul>
         </section>
       </div>
+
+      <section className="panel">
+        <div className="panel-heading">
+          <h2>Пошук по словнику (RAG)</h2>
+        </div>
+        <input
+          placeholder="Напр.: Які слова пов’язані з подорожами?"
+          value={ragQuestion}
+          onChange={(e) => setRagQuestion(e.target.value)}
+        />
+        <button
+          type="button"
+          onClick={handleRagSearch}
+          disabled={ragLoading}
+        >
+          {ragLoading ? "Шукаю…" : "Запитати"}
+        </button>
+
+        {ragResult && (
+          <div className="ai-response">
+            <div>{ragResult.answer}</div>
+            {ragResult.sources?.length > 0 && (
+              <>
+                <hr style={{ margin: "12px 0", borderColor: "#e2e8f0" }} />
+                <strong>Джерела:</strong>
+                <ul style={{ margin: "6px 0 0", paddingLeft: "20px" }}>
+                  {ragResult.sources.map((src, idx) => (
+                    <li key={src.word_id}>
+                      [{idx + 1}] {src.content}{" "}
+                      <small style={{ color: "#64748b" }}>
+                        (схожість: {(src.similarity * 100).toFixed(0)}%)
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+      </section>
     </main>
   );
 }
