@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import "./App.css";
 import {
   createWord,
   deleteWord,
@@ -13,6 +12,7 @@ import {
   indexWord,
   reindexAllWords,
 } from "./services/ragService.js";
+import { runVocabAgent } from "./services/agentService.js";
 import "./App.css";
 
 const EMPTY_FORM = {
@@ -34,6 +34,10 @@ export default function App() {
   const [ragLoading, setRagLoading] = useState(false);
   const [ragResult, setRagResult] = useState(null);
   const [reindexing, setReindexing] = useState(false);
+
+  const [agentPrompt, setAgentPrompt] = useState("");
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentResult, setAgentResult] = useState(null);
 
   const [error, setError] = useState("");
   const [aiNotice, setAiNotice] = useState("");
@@ -130,6 +134,20 @@ export default function App() {
     }
   }
 
+  async function handleRunAgent() {
+    try {
+      setError("");
+      setAgentLoading(true);
+      const res = await runVocabAgent(agentPrompt);
+      setAgentResult(res);
+      loadWords(); // оновлюємо список, щоб одразу було видно створені агентом слова
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAgentLoading(false);
+    }
+  }
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -144,8 +162,8 @@ export default function App() {
         <div>
           <h1>Ваш розумний словник англійської</h1>
           <p>
-            Додавайте слова, генеруйте картки через AI та шукайте за змістом
-            (RAG).
+            Додавайте слова, шукайте за змістом (RAG) та керуйте словником через
+            AI-агента.
           </p>
         </div>
         <div>
@@ -154,12 +172,12 @@ export default function App() {
       </section>
 
       {error && (
-        <div className="ai-response" style={{ color: "#dc2626" }}>
+        <div className="ai-response" style={{ color: "#f43f5e" }}>
           {error}
         </div>
       )}
       {aiNotice && (
-        <div className="ai-response" style={{ color: "#1d4ed8" }}>
+        <div className="ai-response" style={{ color: "#10b981" }}>
           {aiNotice}
         </div>
       )}
@@ -266,7 +284,7 @@ export default function App() {
                   <strong>{w.word}</strong> — {w.translation}
                 </div>
                 {w.example_sentence && (
-                  <p style={{ margin: "6px 0", color: "#64748b" }}>
+                  <p style={{ margin: "6px 0", color: "#8fa1b3" }}>
                     {w.example_sentence}
                   </p>
                 )}
@@ -305,45 +323,84 @@ export default function App() {
         </section>
       </div>
 
-      <section className="panel">
-        <div className="panel-heading">
-          <h2>Пошук по словнику (RAG)</h2>
-        </div>
-        <input
-          placeholder="Напр.: Які слова пов’язані з подорожами?"
-          value={ragQuestion}
-          onChange={(e) => setRagQuestion(e.target.value)}
-        />
-        <button
-          type="button"
-          onClick={handleRagSearch}
-          disabled={ragLoading}
-        >
-          {ragLoading ? "Шукаю…" : "Запитати"}
-        </button>
-
-        {ragResult && (
-          <div className="ai-response">
-            <div>{ragResult.answer}</div>
-            {ragResult.sources?.length > 0 && (
-              <>
-                <hr style={{ margin: "12px 0", borderColor: "#e2e8f0" }} />
-                <strong>Джерела:</strong>
-                <ul style={{ margin: "6px 0 0", paddingLeft: "20px" }}>
-                  {ragResult.sources.map((src, idx) => (
-                    <li key={src.word_id}>
-                      [{idx + 1}] {src.content}{" "}
-                      <small style={{ color: "#64748b" }}>
-                        (схожість: {(src.similarity * 100).toFixed(0)}%)
-                      </small>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+      <div className="ai-grid">
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Пошук по словнику (RAG)</h2>
           </div>
-        )}
-      </section>
+          <input
+            placeholder="Напр.: Які слова пов’язані з подорожами?"
+            value={ragQuestion}
+            onChange={(e) => setRagQuestion(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={handleRagSearch}
+            disabled={ragLoading}
+          >
+            {ragLoading ? "Шукаю…" : "Запитати"}
+          </button>
+
+          {ragResult && (
+            <div className="ai-response">
+              <div>{ragResult.answer}</div>
+              {ragResult.sources?.length > 0 && (
+                <>
+                  <hr style={{ margin: "12px 0", borderColor: "#253340" }} />
+                  <strong>Джерела:</strong>
+                  <ul style={{ margin: "6px 0 0", paddingLeft: "20px" }}>
+                    {ragResult.sources.map((src, idx) => (
+                      <li key={src.word_id}>
+                        [{idx + 1}] {src.content}{" "}
+                        <small style={{ color: "#8fa1b3" }}>
+                          (схожість: {(src.similarity * 100).toFixed(0)}%)
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>AI-Агент (Tool Calling)</h2>
+          </div>
+          <input
+            placeholder="Напр.: Склади тест зі слів про подорожі й додай слова, яких бракує"
+            value={agentPrompt}
+            onChange={(e) => setAgentPrompt(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={handleRunAgent}
+            disabled={agentLoading}
+          >
+            {agentLoading ? "Агент виконує…" : "Виконати"}
+          </button>
+
+          {agentResult && (
+            <div className="ai-response">
+              <div>{agentResult.answer}</div>
+              {agentResult.actions?.length > 0 && (
+                <>
+                  <hr style={{ margin: "12px 0", borderColor: "#253340" }} />
+                  <strong>Виконані дії:</strong>
+                  <ul style={{ margin: "6px 0 0", paddingLeft: "20px" }}>
+                    {agentResult.actions.map((act, idx) => (
+                      <li key={idx}>
+                        <code>{act}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
