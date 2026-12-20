@@ -1,9 +1,8 @@
-import { createWord, getAllWords } from "../lib/localDb.js";
+import { createWord, getAllWords, matchWordsLocal } from "../lib/localDb.js";
 import { validateWord } from "../lib/wordUtils.js";
 import { createEmbedding, indexWord } from "./ragService.js";
-import { matchWordsLocal } from "../lib/localDb.js";
+import { wrapPromptData } from "./aiHardening.js";
 
-// Опис інструментів у форматі JSON-схеми для Ollama tool calling
 export const AGENT_TOOL_SCHEMAS = [
   {
     type: "function",
@@ -27,7 +26,7 @@ export const AGENT_TOOL_SCHEMAS = [
         properties: {
           query: {
             type: "string",
-            description: "Topic or word to search for in the dictionary",
+            description: "Non-empty topic or word to search for",
           },
         },
         required: ["query"],
@@ -67,25 +66,26 @@ export async function executeAgentTool(name, args = {}, actionsLog = []) {
     if (name === "get_today") {
       const today = new Date().toISOString().slice(0, 10);
       actionsLog.push(`get_today() -> ${today}`);
-      return today;
+      return wrapPromptData("tool_result", today);
     }
 
-   if (name === "search_words") {
-  const query = String(args?.query ?? "").trim();
-  actionsLog.push(`search_words("${query}")`);
-  if (!query) {
-    return 'Error: query must be a non-empty string, e.g. {"query": "travel"}.';
-  }
+    if (name === "search_words") {
+      const query = String(args?.query ?? "").trim();
+      actionsLog.push(`search_words("${query}")`);
+      if (!query) {
+        return wrapPromptData(
+          "tool_result",
+          'Error: query must be a non-empty string, e.g. {"query": "travel"}.'
+        );
+      }
 
       const embedding = await createEmbedding(query);
       const matches = matchWordsLocal(embedding, 5);
-      if (!matches.length) {
-        return "No matching words found in the dictionary.";
-      }
+      const resultText = matches.length
+        ? matches.map((m) => `id=${m.word_id}; ${m.content}`).join("\n")
+        : "No matching words found in the dictionary.";
 
-      return matches
-        .map((m) => `id=${m.word_id}; ${m.content}`)
-        .join("\n");
+      return wrapPromptData("tool_result", resultText);
     }
 
     if (name === "create_word") {
@@ -102,7 +102,7 @@ export async function executeAgentTool(name, args = {}, actionsLog = []) {
       );
 
       if (!check.valid) {
-        return `Error: ${check.error}`;
+        return wrapPromptData("tool_result", `Error: ${check.error}`);
       }
 
       const created = createWord({
@@ -113,17 +113,19 @@ export async function executeAgentTool(name, args = {}, actionsLog = []) {
         level: "B1",
       });
 
-      // Оновлюємо векторний індекс одразу після додавання слова
       indexWord(created).catch((err) =>
         console.warn("Не вдалося проіндексувати слово агента:", err.message)
       );
 
-      return `Created word "${created.word}" (${created.translation}) with id=${created.id}.`;
+      return wrapPromptData(
+        "tool_result",
+        `Created word "${created.word}" (${created.translation}) with id=${created.id}.`
+      );
     }
 
     actionsLog.push(`unknown_tool("${name}")`);
-    return `Error: unknown tool "${name}".`;
+    return wrapPromptData("tool_result", `Error: unknown tool "${name}".`);
   } catch (err) {
-    return `Error: ${err.message}`;
+    return wrapPromptData("tool_result", `Error: ${err.message}`);
   }
 }
