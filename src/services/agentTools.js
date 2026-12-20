@@ -70,12 +70,12 @@ export async function executeAgentTool(name, args = {}, actionsLog = []) {
       return today;
     }
 
-    if (name === "search_words") {
-      const query = String(args?.query ?? "").trim();
-      actionsLog.push(`search_words("${query}")`);
-      if (!query) {
-        return "Error: query is required.";
-      }
+   if (name === "search_words") {
+  const query = String(args?.query ?? "").trim();
+  actionsLog.push(`search_words("${query}")`);
+  if (!query) {
+    return 'Error: query must be a non-empty string, e.g. {"query": "travel"}.';
+  }
 
       const embedding = await createEmbedding(query);
       const matches = matchWordsLocal(embedding, 5);
