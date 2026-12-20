@@ -126,4 +126,4 @@ export async function executeAgentTool(name, args = {}, actionsLog = []) {
   } catch (err) {
     return `Error: ${err.message}`;
   }
-}Ф
+}
