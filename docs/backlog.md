@@ -27,5 +27,5 @@
 | VM-09 | Тема 5: AI-2 (RAG) | Реалізувати генерацію ембедінгів (`nomic-embed-text`) і автоматичну індексацію слів | Medium | 5 | Done |
 | VM-10 | Тема 5: AI-2 (RAG) | Додати семантичний пошук по словнику з цитуванням джерел `[1]`, `[2]` | Medium | 5 | Done |
 | VM-11 | Тема 6: AI-3 (Агент) | Реалізувати AI-агента (`get_today`, `search_words`, `create_word`) із лімітом 5 кроків і журналом дій `actionsLog` | Medium | 5 | Done |
-| VM-12 | Тема 7: Безпека та тести | Написати модульні тести `Vitest` для `sanitizeInput` та заповнити журнал перевірок `docs/ai-log.md` | Low | 3 | To Do |
+| VM-12 | Тема 7: Безпека та тести | Написати модульні тести `Vitest` для `sanitizeInput` та заповнити журнал перевірок `docs/ai-log.md` | Low | 3 | Done |
 | VM-13 | Тема 8: Портфоліо | Додати скриншот `docs/screenshots/main.png`, фінальний `README.md` та запушити на GitHub | Low | 2 | To Do |
