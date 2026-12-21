@@ -1,56 +1,39 @@
-```markdown
-## AI-функції
+# VocabMaster (Variant 15)
 
-| Функція | Що робить | Модель | Які дані отримує модель |
-| :--- | :--- | :--- | :--- |
-| **AI-1** | Генерує переклад, частину мови та приклад у JSON | `llama3.2` | Англійське слово у `<user_text>` |
-| **AI-2** | Семантичний пошук по словах із цитуванням `[1]`, `[2]` | `nomic-embed-text` + `llama3.2` | Запитання користувача та картки слів у `<context>` |
-| **AI-3** | Агент із 3 безпечними інструментами (до 5 кроків) | `llama3.2` | Запит користувача та результати `<tool_result>` |
+An AI-powered local English vocabulary dictionary built with **React + Vite + Ollama**. Manage word cards, auto-generate Ukrainian translations and examples, search your vocabulary semantically with RAG, and interact with your dictionary through a safe tool-calling AI agent.
 
-Усі моделі працюють **локально в Ollama** — дані не залишають комп'ютер користувача.  
-**Обмеження:** локальна модель `llama3.2` може інколи давати неточні приклади для рідкісних ідіом або помилятися у відтінках перекладу.
+![VocabMaster Main Screen](docs/screenshots/main.png)
 
-## Вимоги та запуск
+## Features
 
-1. **Встанови Node.js (v18+), Git та [Ollama](https://ollama.com/), після чого завантаж моделі:**
-   ```bash
-   ollama pull llama3.2
-   ollama pull nomic-embed-text
+- **Dictionary CRUD:** Add, view, edit, and delete word cards with validation and duplicate checks (`src/lib/localDb.js`). Works seamlessly even without Ollama running (graceful degradation).
+- **AI-1 (Word Card Auto-Fill):** Click **"AI: Fill"** to generate a Ukrainian translation, part of speech, and an English example sentence in structured JSON (`src/services/aiClient.js`).
+- **AI-2 (RAG Semantic Search):** Search saved words by meaning using vector embeddings and cosine similarity, returning answers with source citations `[1]`, `[2]` and automatic index updates (`src/services/ragService.js`).
+- **AI-3 (Tool-Calling AI Agent):** Execute natural-language requests (e.g., *"Create a 10-word quiz"* or *"Add the word resilient"*) using 3 safe tools with a 5-step limit and no destructive permissions:
+  - `get_today()` — returns the current date (`yyyy-MM-dd`);
+  - `search_words(query)` — searches the vocabulary semantically;
+  - `create_word(word, translation, example)` — creates a new validated word card.
 
-```
+## Architecture
 
-2. **Клонуй репозиторій і перейди в папку проєкту:**
-```bash
-git clone [https://github.com/Anpatsa1/vocab-master-app.git](https://github.com/Anpatsa1/vocab-master-app.git)
+```mermaid
+flowchart LR
+    User[User / Browser] --> UI[React + Vite UI]
+    UI --> CRUD[CRUD & Validation]
+    UI --> AI1[AI-1: JSON Auto-Fill]
+    UI --> AI2[AI-2: RAG Search]
+    UI --> AI3[AI-3: AI Agent]
+    AI1 --> Chat[Ollama: llama3.2]
+    AI2 --> Embed[Ollama: nomic-embed-text]
+    AI2 --> Chat
+    AI3 --> Chat
+    CRUD --> Db[(localStorage / localDb.js)]
+    AI2 --> Db
+    AI3 --> Db
+AI FeaturesFeatureWhat it doesModelData sent to the modelAI-1Generates Ukrainian translation, part of speech, and example sentence in JSONllama3.2Target English word wrapped in <user_text>AI-2Semantic RAG search over saved word cards with [1], [2] citationsnomic-embed-text + llama3.2User query and matched cards wrapped in <context>AI-3Autonomous agent with 3 safe tools (5-step limit, no delete access)llama3.2User request and <tool_result> outputsAll models run locally in Ollama: user data never leaves your computer.Limitations: Local llama3.2 may occasionally produce imperfect Ukrainian phrasing, return less accurate examples for rare idioms, or require retries under heavy load.Installation and RunInstall Node.js (v18+), Git, and Ollama, then pull the required models:Bashollama pull llama3.2
+ollama pull nomic-embed-text
+Clone the repository and enter the project directory:Bashgit clone [https://github.com/Anpatsa1/vocab-master-app.git](https://github.com/Anpatsa1/vocab-master-app.git)
 cd vocab-master-app
-
-```
-
-
-3. **Встанови залежності та запусти проєкт:**
-```bash
-npm install
+Install dependencies and start the development server:Bashnpm install
 npm run dev
-
-```
-
-
-4. **Відкрий застосунок у браузері:** `http://localhost:5173`.
-
-## Надійність і безпека AI
-
-Для стабільної та безпечної роботи всіх AI-функцій (`AI-1`, `AI-2`, `AI-3`) реалізовано:
-
-* **Таймаути та Retry:** обмеження часу очікування відповіді Ollama (90 с) та до 2 повторних спроб для тимчасових збоїв (`429`, `5xx`, таймаут, обрив мережі) із graceful degradation (без Ollama CRUD працює).
-* **Обмеження витрат (Rate Limit & Token Limits):** не більше 10 запитів на хвилину (`429`), ліміт довжини вводу (1000 символів) і ліміт вихідних токенів (`num_predict: 500`).
-* **Структуроване логування:** запис `feature`, часу виконання (`durationMs`), кількості вхідних/вихідних токенів та статусу у форматі `[AI_LOG]` без паролів і повних текстів.
-* **Захист від Prompt Injection:** ізоляція даних XML-подібними тегами (`<user_text>`, `<context>`, `<question>`, `<user_request>`, `<tool_result>`) та обов’язкові блоки `SECURITY:` у всіх системних промптах.
-* **Оцінювання якості (Eval):** набір із 5 тестових випадків (`src/eval/ai1-cases.json`, включно з атакою) і раннер `src/eval/runEval.js` для вимірювання `pass rate`.
-
-## Автор
-
-**Andrii Patsai** — [GitHub](https://www.google.com/search?q=https://github.com/Anpatsa1) | [Portfolio](https://www.google.com/search?q=https://anpatsa1.github.io) | `andrij@sfpc.ukr.education`
-
-```
-
-```
+Open the application in your browser: http://localhost:5173(Optional) Run the AI-1 evaluation suite (src/eval/ai1-cases.json) via src/eval/runEval.js to check prompt reliability and injection resistance.AI Reliability & SecurityTimeouts & Retries: 90-second request timeout for Ollama and up to 2 automatic retries on transient errors (429, 5xx, timeout, network failure).Rate & Token Limits: Maximum 10 requests per minute (429), input length cap (1,000 characters), and output token limit (num_predict: 500).Structured Logging: Logs feature, durationMs, input/output token counts, and status in [AI_LOG] format without exposing secrets or full user texts.Prompt Injection Defense: Isolates untrusted input using XML-style tags (<user_text>, <context>, <question>, <user_request>, <tool_result>) paired with SECURITY: instructions in system prompts.Quality Evaluation (Eval): Includes a 5-case test set (src/eval/ai1-cases.json, including an injection attack test) and src/eval/runEval.js to measure pass rate.AuthorAndrii Patsai — GitHub | Portfolio | andrij@sfpc.ukr.education
