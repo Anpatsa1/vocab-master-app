@@ -30,10 +30,47 @@ flowchart LR
     CRUD --> Db[(localStorage / localDb.js)]
     AI2 --> Db
     AI3 --> Db
-AI FeaturesFeatureWhat it doesModelData sent to the modelAI-1Generates Ukrainian translation, part of speech, and example sentence in JSONllama3.2Target English word wrapped in <user_text>AI-2Semantic RAG search over saved word cards with [1], [2] citationsnomic-embed-text + llama3.2User query and matched cards wrapped in <context>AI-3Autonomous agent with 3 safe tools (5-step limit, no delete access)llama3.2User request and <tool_result> outputsAll models run locally in Ollama: user data never leaves your computer.Limitations: Local llama3.2 may occasionally produce imperfect Ukrainian phrasing, return less accurate examples for rare idioms, or require retries under heavy load.Installation and RunInstall Node.js (v18+), Git, and Ollama, then pull the required models:Bashollama pull llama3.2
-ollama pull nomic-embed-text
-Clone the repository and enter the project directory:Bashgit clone [https://github.com/Anpatsa1/vocab-master-app.git](https://github.com/Anpatsa1/vocab-master-app.git)
-cd vocab-master-app
-Install dependencies and start the development server:Bashnpm install
-npm run dev
-Open the application in your browser: http://localhost:5173(Optional) Run the AI-1 evaluation suite (src/eval/ai1-cases.json) via src/eval/runEval.js to check prompt reliability and injection resistance.AI Reliability & SecurityTimeouts & Retries: 90-second request timeout for Ollama and up to 2 automatic retries on transient errors (429, 5xx, timeout, network failure).Rate & Token Limits: Maximum 10 requests per minute (429), input length cap (1,000 characters), and output token limit (num_predict: 500).Structured Logging: Logs feature, durationMs, input/output token counts, and status in [AI_LOG] format without exposing secrets or full user texts.Prompt Injection Defense: Isolates untrusted input using XML-style tags (<user_text>, <context>, <question>, <user_request>, <tool_result>) paired with SECURITY: instructions in system prompts.Quality Evaluation (Eval): Includes a 5-case test set (src/eval/ai1-cases.json, including an injection attack test) and src/eval/runEval.js to measure pass rate.AuthorAndrii Patsai — GitHub | Portfolio | andrij@sfpc.ukr.education
+```
+
+## AI Features
+
+| Feature | What it does | Model | Data sent to the model |
+| :--- | :--- | :--- | :--- |
+| **AI-1** | Generates Ukrainian translation, part of speech, and example sentence in JSON | `llama3.2` | Target English word wrapped in `<user_text>` |
+| **AI-2** | Semantic RAG search over saved word cards with `[1]`, `[2]` citations | `nomic-embed-text` + `llama3.2` | User query and matched cards wrapped in `<context>` |
+| **AI-3** | Autonomous agent with 3 safe tools (5-step limit, no delete access) | `llama3.2` | User request and `<tool_result>` outputs |
+
+All models run **locally in Ollama**: user data never leaves your computer.  
+**Limitations:** Local `llama3.2` may occasionally produce imperfect Ukrainian phrasing, return less accurate examples for rare idioms, or require retries under heavy load.
+
+## Installation and Run
+
+1. **Install [Node.js](https://nodejs.org/) (v18+), Git, and [Ollama](https://ollama.com/), then pull the required models:**
+   ```bash
+   ollama pull llama3.2
+   ollama pull nomic-embed-text
+   ```
+2. **Clone the repository and enter the project directory:**
+   ```bash
+   git clone [https://github.com/Anpatsa1/vocab-master-app.git](https://github.com/Anpatsa1/vocab-master-app.git)
+   cd vocab-master-app
+   ```
+3. **Install dependencies and start the development server:**
+   ```bash
+   npm install
+   npm run dev
+   ```
+4. **Open the application in your browser:** `http://localhost:5173`
+5. *(Optional)* Run the AI-1 evaluation suite (`src/eval/ai1-cases.json`) via `src/eval/runEval.js` to check prompt reliability and injection resistance.
+
+## AI Reliability & Security
+
+- **Timeouts & Retries:** 90-second request timeout for Ollama and up to 2 automatic retries on transient errors (`429`, `5xx`, timeout, network failure).
+- **Rate & Token Limits:** Maximum 10 requests per minute (`429`), input length cap (1,000 characters), and output token limit (`num_predict: 500`).
+- **Structured Logging:** Logs `feature`, `durationMs`, input/output token counts, and status in `[AI_LOG]` format without exposing secrets or full user texts.
+- **Prompt Injection Defense:** Isolates untrusted input using XML-style tags (`<user_text>`, `<context>`, `<question>`, `<user_request>`, `<tool_result>`) paired with `SECURITY:` instructions in system prompts.
+- **Quality Evaluation (Eval):** Includes a 5-case test set (`src/eval/ai1-cases.json`, including an injection attack test) and `src/eval/runEval.js` to measure `pass rate`.
+
+## Author
+
+**Andrii Patsai** — [GitHub](https://github.com/Anpatsa1) | [Portfolio](https://anpatsa1.github.io) | `andrij@sfpc.ukr.education`
